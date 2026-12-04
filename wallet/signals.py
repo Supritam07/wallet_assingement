@@ -1,7 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
-from .models import UserAudit, Wallet
+from django.utils import timezone
+from .models import TokenSession, UserAudit, Wallet
 
 User = get_user_model()
 
@@ -22,6 +23,8 @@ def audit_user_and_create_wallet(sender, instance, created, **kwargs):
     else:
         old = getattr(instance, "_old_user_values", None)
         if old:
+            if old.password != instance.password:
+                TokenSession.objects.filter(user=instance, revoked_at__isnull=True).update(revoked_at=timezone.now())
             fields = ["username", "email", "first_name", "last_name", "is_active"]
             changed = [field for field in fields if getattr(old, field) != getattr(instance, field)]
             if changed:

@@ -10,6 +10,8 @@ A Django REST Framework wallet service with JWT authentication, a server rendere
 - **Async work:** HTTP requests persist PENDING records and enqueue work after commit. Workers persist PROCESSING/SUCCEEDED/FAILED and event logs. Transaction business validation runs in the worker and failures remain visible.
 - **SQLite:** WAL, NORMAL synchronous mode, busy timeout, and immediate transactions reduce lock contention and protect read-modify-write operations. SQLite remains a single-writer database; deploy with one Celery worker process (`--concurrency=1`) for this local stack. PostgreSQL is recommended for higher write throughput.
 - **Audit:** user creation/update snapshots and changed fields are written to a dedicated audit table. User initiated activity is separately stored in event logs.
+- **API sessions:** every protected API call validates the access token and its server-side session. Access and refresh tokens both expire after five minutes. Refreshing rotates and revokes the previous refresh token; if refresh expires, the user must sign in again. `POST /api/auth/logout/` revokes the current session immediately.
+- **Rate limits:** anonymous requests are limited to 30/minute and authenticated requests to 120/minute. Login is limited to 5/minute, refresh and logout to 10/minute, registration to 5/hour, and write operations to 30/minute. Throttle counters are stored in Redis database 1.
 
 ## Run locally
 
@@ -72,13 +74,16 @@ curl -X POST http://localhost:8000/api/auth/token/ \
   -d '{"username":"alice","password":"a-strong-password"}'
 ```
 
-Send `Authorization: Bearer <access-token>` on authenticated requests.
+Send `Authorization: Bearer <access-token>` on authenticated requests. Access and refresh tokens expire after five minutes. Call `/api/auth/token/refresh/` before the refresh token expires; a successful refresh returns a new access token and a rotated refresh token. If refresh expires or the endpoint returns `401`, discard both tokens and sign in again. Log out the current device/session with `POST /api/auth/logout/` and its access token.
+
+Applying this change invalidates JWTs issued before server-side session IDs were introduced. Sign in again to receive a session-bound token pair.
 
 ### Routes
 
 - `GET /api/balance/` — caller's balance.
 - `POST /api/deposits/` — JSON `{"amount":"25.00","idempotency_key":"deposit-001"}`. Responds `202` with operation ID.
 - `POST /api/transfers/` — JSON `{"amount":"10.00","idempotency_key":"transfer-001","recipient_username":"bob"}`. Responds `202`.
+- `POST /api/auth/logout/` — requires the current access token and revokes its session immediately.
 - `GET /api/operations/` and `GET /api/operations/<uuid>/` — caller's transaction states and logs.
 - `GET /api/logs/` — caller's recent event logs.
 - `POST /api/statements/` — optional JSON filters `{"start":"2026-01-01","end":"2026-01-31","type":"DEPOSIT"}`. Responds `202` with statement ID.

@@ -10,6 +10,17 @@ class Wallet(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class TokenSession(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="token_sessions")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "revoked_at", "expires_at"], name="wallet_tok_user_expires")]
+
+
 class Operation(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING"

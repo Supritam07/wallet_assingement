@@ -1,9 +1,11 @@
 from rest_framework import generics, status
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
-from .models import EventLog, Operation, Statement
+from django.utils import timezone
+from .models import EventLog, Operation, Statement, TokenSession, Wallet
 from .serializers import (
     BalanceResponseSerializer,
     EventLogResponseSerializer,
@@ -18,13 +20,29 @@ from .serializers import (
     TransferSerializer,
 )
 from .services import BusinessError, make_operation
-from .models import Wallet
 from .tasks import execute_statement
 
 class RegisterView(generics.CreateAPIView):
     permission_classes = []
     authentication_classes = []
     serializer_class = RegistrationSerializer
+    throttle_scope = "register"
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "logout"
+
+    @extend_schema(responses={205: None})
+    def post(self, request):
+        session_id = request.auth.get("sid")
+        revoked = TokenSession.objects.filter(
+            pk=session_id,
+            user=request.user,
+            revoked_at__isnull=True,
+        ).update(revoked_at=timezone.now())
+        if not revoked:
+            raise AuthenticationFailed("Session expired or revoked. Please sign in again.")
+        return Response(status=status.HTTP_205_RESET_CONTENT)
 
 class BalanceView(APIView):
     @extend_schema(responses=BalanceResponseSerializer)
@@ -33,6 +51,7 @@ class BalanceView(APIView):
         return Response({"balance": str(wallet.balance)})
 
 class DepositView(APIView):
+    throttle_scope = "write"
     @extend_schema(request=OperationSerializer, responses={202: OperationAcceptedSerializer})
     def post(self, request):
         serializer = OperationSerializer(data=request.data)
@@ -79,6 +98,7 @@ class OperationListView(APIView):
         return Response(list(data))
 
 class StatementCreateView(APIView):
+    throttle_scope = "write"
     @extend_schema(request=StatementSerializer, responses={202: StatementAcceptedSerializer})
     def post(self, request):
         serializer = StatementSerializer(data=request.data)
