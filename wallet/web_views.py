@@ -2,6 +2,8 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from decimal import InvalidOperation
 from django.shortcuts import redirect, render
@@ -13,10 +15,21 @@ def register(request):
     if request.method == "POST":
         username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
-        if not username or len(password) < 8:
-            messages.error(request, "Enter a username and a password with at least 8 characters.")
-        elif User.objects.filter(username=username).exists():
-            messages.error(request, "That username is already taken.")
+        errors = []
+        try:
+            User._meta.get_field("username").clean(username, None)
+        except ValidationError as exc:
+            errors.extend(exc.messages)
+        if username and User.objects.filter(username=username).exists():
+            errors.append("That username is already taken.")
+        try:
+            validate_password(password, user=User(username=username))
+        except ValidationError as exc:
+            errors.extend(exc.messages)
+
+        if errors:
+            for error in errors:
+                messages.error(request, error)
         else:
             User.objects.create_user(username=username, password=password)
             user = authenticate(request, username=username, password=password)
