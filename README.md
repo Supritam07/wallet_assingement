@@ -36,6 +36,8 @@ Set `CELERY_BROKER_URL` if Redis is not at `redis://localhost:6379/0`. The defau
 
 ## Docker Compose
 
+Copy `.env.example` to `.env` and replace `SECRET_KEY` before starting the stack. Compose reads `.env` automatically; its container networking settings override the local Redis and SQLite URLs from the example.
+
 ```bash
 docker-compose up -d
 ```
