@@ -28,6 +28,49 @@ class OperationSerializer(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal("0.01"))
     idempotency_key = serializers.CharField(max_length=128)
 
+class BalanceResponseSerializer(serializers.Serializer):
+    balance = serializers.CharField()
+
+class OperationAcceptedSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    status = serializers.CharField()
+    duplicate = serializers.BooleanField()
+
+class EventLogResponseSerializer(serializers.Serializer):
+    event = serializers.CharField()
+    level = serializers.CharField()
+    message = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
+class OperationListResponseSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    kind = serializers.CharField()
+    amount = serializers.DecimalField(max_digits=18, decimal_places=2)
+    status = serializers.CharField()
+    error = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
+class OperationDetailResponseSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    type = serializers.CharField()
+    amount = serializers.DecimalField(max_digits=18, decimal_places=2)
+    status = serializers.CharField()
+    error = serializers.CharField()
+    created_at = serializers.DateTimeField()
+    logs = EventLogResponseSerializer(many=True)
+
+class StatementAcceptedSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    status = serializers.CharField()
+
+class StatementResponseSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    status = serializers.CharField()
+    filters = serializers.JSONField()
+    payload = serializers.JSONField(allow_null=True)
+    error = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
 class TransferSerializer(OperationSerializer):
     recipient_username = serializers.CharField(max_length=150)
     def validate_recipient_username(self, value):

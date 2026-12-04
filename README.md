@@ -52,6 +52,8 @@ The suite covers completed and refused transfers, balance conservation, ledger/l
 
 ## API
 
+Interactive Swagger documentation is available at `http://localhost:8000/api/docs/`. The OpenAPI schema is available at `http://localhost:8000/api/schema/`.
+
 ### Authentication
 
 Create an account:
