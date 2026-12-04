@@ -1,0 +1,37 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+  web:
+    build: .
+    command: sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 60"
+    environment:
+      SQLITE_PATH: /data/db.sqlite3
+      CELERY_BROKER_URL: redis://redis:6379/0
+      DEBUG: "0"
+      SECRET_KEY: ${SECRET_KEY:-local-development-change-me}
+    ports:
+      - "8000:8000"
+    volumes:
+      - wallet_data:/data
+    depends_on:
+      - redis
+    restart: unless-stopped
+  worker:
+    build: .
+    command: celery -A config worker --loglevel=info --concurrency=1
+    environment:
+      SQLITE_PATH: /data/db.sqlite3
+      CELERY_BROKER_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-local-development-change-me}
+    volumes:
+      - wallet_data:/data
+    depends_on:
+      - redis
+      - web
+    restart: unless-stopped
+volumes:
+  wallet_data:
+  redis_data:

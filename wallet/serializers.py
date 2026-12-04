@@ -1,0 +1,38 @@
+from decimal import Decimal
+from django.contrib.auth import get_user_model
+from rest_framework import serializers
+from .models import Operation
+
+User = get_user_model()
+
+class RegistrationSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, min_length=8)
+    class Meta:
+        model = User
+        fields = ["username", "email", "password"]
+    def create(self, validated_data):
+        return User.objects.create_user(**validated_data)
+
+class OperationSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal("0.01"))
+    idempotency_key = serializers.CharField(max_length=128)
+
+class TransferSerializer(OperationSerializer):
+    recipient_username = serializers.CharField(max_length=150)
+    def validate_recipient_username(self, value):
+        try:
+            recipient = User.objects.get(username=value, is_active=True)
+        except User.DoesNotExist:
+            raise serializers.ValidationError("Recipient does not exist.")
+        if recipient.pk == self.context["request"].user.pk:
+            raise serializers.ValidationError("Self-transfers are not allowed.")
+        return recipient
+
+class StatementSerializer(serializers.Serializer):
+    start = serializers.DateField(required=False)
+    end = serializers.DateField(required=False)
+    type = serializers.ChoiceField(choices=Operation.Kind.choices, required=False)
+    def validate(self, attrs):
+        if attrs.get("start") and attrs.get("end") and attrs["start"] > attrs["end"]:
+            raise serializers.ValidationError("start must be on or before end")
+        return attrs

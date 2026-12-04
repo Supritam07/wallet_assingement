@@ -1,0 +1,1 @@
+{% extends "wallet/base.html" %}{% block content %}<h1>Log in</h1><form method="post">{% csrf_token %}<p><input name="username" placeholder="Username" required></p><p><input name="password" type="password" placeholder="Password" required></p><button>Log in</button></form><a href="/register/">Create account</a>{% endblock %}
